@@ -38,7 +38,10 @@ export function loadConfig(configPath: string): Config {
     const val = process.env[envKey];
     if (val !== undefined) {
       if (configKey === 'max_repair_retries' || configKey === 'idle_timeout' || configKey === 'max_timeout') {
-        (config as Record<string, unknown>)[configKey] = parseInt(val, 10);
+        const parsed = parseInt(val, 10);
+        if (!isNaN(parsed)) {
+          (config as Record<string, unknown>)[configKey] = parsed;
+        }
       } else if (configKey === 'interactive_repair') {
         (config as Record<string, unknown>)[configKey] = val === 'true';
       } else {
@@ -66,8 +69,9 @@ export function checkConfigPermissions(configPath: string): void {
   let mode: number;
   try {
     mode = statSync(configPath).mode;
-  } catch {
-    return;
+  } catch (e: unknown) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return;
+    throw e;
   }
   const groupWritable = (mode & 0o020) !== 0;
   const worldWritable = (mode & 0o002) !== 0;

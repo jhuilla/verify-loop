@@ -52,4 +52,18 @@ describe('runAgent', () => {
     expect(code).not.toBe(0);
     expect(elapsed).toBeLessThan(5000);
   });
+
+  it('exercises the {prompt} file path branch', async () => {
+    // Uses {prompt} in template — agent reads the file and exits 0
+    const code = await runAgent('cat {prompt} > /dev/null', 'hello prompt content', { idleTimeout: 5000, maxTimeout: 10000 });
+    expect(code).toBe(0);
+  });
+
+  it('kills process on max timeout', async () => {
+    const start = Date.now();
+    const code = await runAgent('sleep 60', '', { idleTimeout: 30000, maxTimeout: 400 });
+    const elapsed = Date.now() - start;
+    expect(code).not.toBe(0);
+    expect(elapsed).toBeLessThan(5000);
+  });
 }, 15000);

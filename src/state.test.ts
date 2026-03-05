@@ -85,4 +85,11 @@ describe('applySmartResume', () => {
     const result = applySmartResume(state, ['scaffold'], 'newhash');
     expect(result.planHash).toBe('newhash');
   });
+
+  it('resets failed phase to pending', () => {
+    const state: LoopState = initState('old', ['scaffold']);
+    state.phases[0].status = 'failed';
+    const result = applySmartResume(state, ['scaffold'], 'newhash');
+    expect(result.phases[0].status).toBe('pending');
+  });
 });

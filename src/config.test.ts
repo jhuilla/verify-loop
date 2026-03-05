@@ -50,6 +50,60 @@ describe('loadConfig', () => {
     delete process.env['VERIFY_LOOP_MAX_REPAIR_RETRIES'];
     expect(config.max_repair_retries).toBe(7);
   });
+
+  it('applies VERIFY_LOOP_REPAIR_CMD env var override', () => {
+    const p = join(TMP, 'config.toml');
+    writeFileSync(p, VALID_CONFIG);
+    process.env['VERIFY_LOOP_REPAIR_CMD'] = 'my-repair-agent';
+    const config = loadConfig(p);
+    delete process.env['VERIFY_LOOP_REPAIR_CMD'];
+    expect(config.repair_cmd).toBe('my-repair-agent');
+  });
+
+  it('applies VERIFY_LOOP_VERIFY_CMD env var override', () => {
+    const p = join(TMP, 'config.toml');
+    writeFileSync(p, VALID_CONFIG);
+    process.env['VERIFY_LOOP_VERIFY_CMD'] = 'my-verifier';
+    const config = loadConfig(p);
+    delete process.env['VERIFY_LOOP_VERIFY_CMD'];
+    expect(config.verify_cmd).toBe('my-verifier');
+  });
+
+  it('applies VERIFY_LOOP_INTERACTIVE_REPAIR env var as boolean', () => {
+    const p = join(TMP, 'config.toml');
+    writeFileSync(p, VALID_CONFIG);
+    process.env['VERIFY_LOOP_INTERACTIVE_REPAIR'] = 'true';
+    const config = loadConfig(p);
+    delete process.env['VERIFY_LOOP_INTERACTIVE_REPAIR'];
+    expect(config.interactive_repair).toBe(true);
+  });
+
+  it('applies VERIFY_LOOP_IDLE_TIMEOUT env var as integer', () => {
+    const p = join(TMP, 'config.toml');
+    writeFileSync(p, VALID_CONFIG);
+    process.env['VERIFY_LOOP_IDLE_TIMEOUT'] = '600';
+    const config = loadConfig(p);
+    delete process.env['VERIFY_LOOP_IDLE_TIMEOUT'];
+    expect(config.idle_timeout).toBe(600);
+  });
+
+  it('applies VERIFY_LOOP_MAX_TIMEOUT env var as integer', () => {
+    const p = join(TMP, 'config.toml');
+    writeFileSync(p, VALID_CONFIG);
+    process.env['VERIFY_LOOP_MAX_TIMEOUT'] = '3600';
+    const config = loadConfig(p);
+    delete process.env['VERIFY_LOOP_MAX_TIMEOUT'];
+    expect(config.max_timeout).toBe(3600);
+  });
+
+  it('ignores NaN values for numeric env vars', () => {
+    const p = join(TMP, 'config.toml');
+    writeFileSync(p, VALID_CONFIG);
+    process.env['VERIFY_LOOP_MAX_REPAIR_RETRIES'] = 'not-a-number';
+    const config = loadConfig(p);
+    delete process.env['VERIFY_LOOP_MAX_REPAIR_RETRIES'];
+    expect(config.max_repair_retries).toBe(3); // falls back to TOML value
+  });
 });
 
 describe('resolvePhaseConfig', () => {
