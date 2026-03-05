@@ -2,6 +2,7 @@ import { executePhase } from './phase.js';
 import { resolvePhaseConfig } from './config.js';
 import { initState, readState, writeState, computePlanHash } from './state.js';
 import type { Config, Plan, PhaseState, LoopState } from './types.js';
+import { VerifierAbortError, UserAbortError } from './types.js';
 
 export interface RunOptions {
   plan: Plan;
@@ -44,11 +45,11 @@ export async function run(opts: RunOptions): Promise<0 | 1 | 2> {
         return 1;
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (msg.includes('exit code 2')) {
-        console.error(`\nverify-loop: aborting — ${msg}`);
+      if (err instanceof VerifierAbortError || err instanceof UserAbortError) {
+        console.error(`\nverify-loop: aborting — ${err.message}`);
         return 2;
       }
+      const msg = err instanceof Error ? err.message : String(err);
       console.error(`\nverify-loop: unexpected error in phase "${phase.name}": ${msg}`);
       return 2;
     }

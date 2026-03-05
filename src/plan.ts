@@ -27,16 +27,43 @@ export function parsePlan(toml: string): Plan {
     }
     names.add(name);
 
+    // Validate optional overrides
+    const verifyCmd = raw['verify_cmd'];
+    const devCmd = raw['dev_cmd'];
+    const repairCmd = raw['repair_cmd'];
+    const maxRetries = raw['max_repair_retries'];
+    const idleTimeout = raw['idle_timeout'];
+    const maxTimeout = raw['max_timeout'];
+
+    if (verifyCmd !== undefined && typeof verifyCmd !== 'string') {
+      throw new Error(`Phase "${name}": verify_cmd must be a string`);
+    }
+    if (devCmd !== undefined && typeof devCmd !== 'string') {
+      throw new Error(`Phase "${name}": dev_cmd must be a string`);
+    }
+    if (repairCmd !== undefined && typeof repairCmd !== 'string') {
+      throw new Error(`Phase "${name}": repair_cmd must be a string`);
+    }
+    if (maxRetries !== undefined && (typeof maxRetries !== 'number' || !Number.isInteger(maxRetries) || maxRetries < 0)) {
+      throw new Error(`Phase "${name}": max_repair_retries must be a non-negative integer`);
+    }
+    if (idleTimeout !== undefined && (typeof idleTimeout !== 'number' || !Number.isInteger(idleTimeout) || idleTimeout <= 0)) {
+      throw new Error(`Phase "${name}": idle_timeout must be a positive integer`);
+    }
+    if (maxTimeout !== undefined && (typeof maxTimeout !== 'number' || !Number.isInteger(maxTimeout) || maxTimeout <= 0)) {
+      throw new Error(`Phase "${name}": max_timeout must be a positive integer`);
+    }
+
     return {
       name,
-      prompt: raw['prompt'],
+      prompt: raw['prompt'] as string,
       verify: raw['verify'] !== false,
-      verify_cmd: raw['verify_cmd'] as string | undefined,
-      dev_cmd: raw['dev_cmd'] as string | undefined,
-      repair_cmd: raw['repair_cmd'] as string | undefined,
-      max_repair_retries: raw['max_repair_retries'] as number | undefined,
-      idle_timeout: raw['idle_timeout'] as number | undefined,
-      max_timeout: raw['max_timeout'] as number | undefined,
+      verify_cmd: verifyCmd,
+      dev_cmd: devCmd,
+      repair_cmd: repairCmd,
+      max_repair_retries: maxRetries as number | undefined,
+      idle_timeout: idleTimeout as number | undefined,
+      max_timeout: maxTimeout as number | undefined,
     };
   });
 

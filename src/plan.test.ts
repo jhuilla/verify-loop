@@ -49,4 +49,19 @@ describe('parsePlan', () => {
   it('throws on invalid TOML', () => {
     expect(() => parsePlan('[[[[invalid')).toThrow();
   });
+
+  it('throws when verify_cmd is not a string', () => {
+    const toml = `[[phase]]\nname = "x"\nprompt = "p"\nverify_cmd = 123`;
+    expect(() => parsePlan(toml)).toThrow('verify_cmd must be a string');
+  });
+
+  it('throws when max_repair_retries is not a non-negative integer', () => {
+    const toml = `[[phase]]\nname = "x"\nprompt = "p"\nmax_repair_retries = -1`;
+    expect(() => parsePlan(toml)).toThrow('max_repair_retries must be a non-negative integer');
+  });
+
+  it('throws when idle_timeout is not a positive integer', () => {
+    const toml = `[[phase]]\nname = "x"\nprompt = "p"\nidle_timeout = 0`;
+    expect(() => parsePlan(toml)).toThrow('idle_timeout must be a positive integer');
+  });
 });

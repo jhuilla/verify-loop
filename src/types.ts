@@ -55,3 +55,17 @@ export interface ResolvedPhase extends Phase {
   idle_timeout: number;
   max_timeout: number;
 }
+
+export class VerifierAbortError extends Error {
+  constructor(phaseName: string) {
+    super(`Verifier returned exit code 2 for phase "${phaseName}". Aborting.`);
+    this.name = 'VerifierAbortError';
+  }
+}
+
+export class UserAbortError extends Error {
+  constructor() {
+    super('User aborted interactive repair.');
+    this.name = 'UserAbortError';
+  }
+}

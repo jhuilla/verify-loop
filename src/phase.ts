@@ -1,6 +1,7 @@
 import { runAgent } from './agent.js';
 import { runVerifier, extractRepairBundle } from './verifier.js';
 import type { ResolvedPhase, PhaseState } from './types.js';
+import { VerifierAbortError, UserAbortError } from './types.js';
 
 export interface PhaseOptions {
   onStateUpdate: (state: PhaseState) => void;
@@ -37,7 +38,7 @@ export async function executePhase(
     return update({ status: 'completed', completedAt: new Date().toISOString() });
   }
   if (verifyCode === 2) {
-    throw new Error(`Verifier returned exit code 2 for phase "${phase.name}". Aborting.`);
+    throw new VerifierAbortError(phase.name);
   }
 
   // Repair loop
@@ -54,7 +55,7 @@ export async function executePhase(
     if (opts.interactiveRepair) {
       const action = await promptInteractiveRepair(repairPrompt, phase.name, attempt);
       if (action === 'abort') {
-        throw new Error(`User aborted interactive repair — exit code 2`);
+        throw new UserAbortError();
       }
       if (action === 'skip') {
         return update({ status: 'failed' });
@@ -70,7 +71,7 @@ export async function executePhase(
       return update({ status: 'completed', completedAt: new Date().toISOString() });
     }
     if (verifyCode === 2) {
-      throw new Error(`Verifier returned exit code 2 for phase "${phase.name}". Aborting.`);
+      throw new VerifierAbortError(phase.name);
     }
   }
 
