@@ -3,3 +3,6 @@ dist/
 .verify-loop/
 *.log
 .env
+coverage/
+.DS_Store
+*.tsbuildinfo
