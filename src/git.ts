@@ -1,5 +1,5 @@
 import { readFileSync, existsSync } from 'fs';
-import { execSync } from 'child_process';
+import { spawnSync } from 'child_process';
 
 const REQUIRED_PATTERNS = [
   'node_modules/',
@@ -20,14 +20,22 @@ export function checkGitignorePatterns(gitignorePath: string): string[] {
   const lines = content.split('\n').map(l => l.trim());
 
   return REQUIRED_PATTERNS
-    .filter(pattern => !lines.some(line => line === pattern || line.startsWith(pattern)))
+    .filter(pattern => !lines.includes(pattern))
     .map(pattern => `  .gitignore missing: ${pattern} — add it to prevent committing artifacts`);
 }
 
 export function commitPhase(phaseName: string): void {
-  execSync('git add -A', { stdio: 'inherit' });
-  execSync(
-    `git commit -m "verify-loop: complete phase ${phaseName}"`,
+  const addResult = spawnSync('git', ['add', '-A'], { stdio: 'inherit' });
+  if (addResult.status !== 0) {
+    throw new Error(`git add -A failed with exit code ${addResult.status}`);
+  }
+
+  const commitResult = spawnSync(
+    'git',
+    ['commit', '-m', `verify-loop: complete phase ${phaseName}`],
     { stdio: 'inherit' }
   );
+  if (commitResult.status !== 0) {
+    throw new Error(`git commit failed with exit code ${commitResult.status}`);
+  }
 }

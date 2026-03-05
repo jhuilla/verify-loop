@@ -39,7 +39,7 @@ describe('checkGitignorePatterns', () => {
     expect(warnings.some(w => w.includes('not found'))).toBe(true);
   });
 
-  it('returns no warnings if only dist/ is missing', () => {
+  it('warns about dist/ when missing but not node_modules/ when present', () => {
     writeFileSync(`${TMP}/.gitignore`, 'node_modules/\nbuild/\n.env\n*.log\ncoverage/\n.verify-loop/\n');
     const warnings = checkGitignorePatterns(`${TMP}/.gitignore`);
     expect(warnings.some(w => w.includes('dist/'))).toBe(true);

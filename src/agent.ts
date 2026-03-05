@@ -61,32 +61,25 @@ function spawnWithTimeout(cmd: string, stdinContent: string | null, opts: RunOpt
 
     let idleTimer: ReturnType<typeof setTimeout>;
     let maxTimer: ReturnType<typeof setTimeout>;
+    let sigkillTimer: ReturnType<typeof setTimeout> | null = null;
 
-    const resetIdle = () => {
+    const killProc = (reason: 'idle' | 'max') => {
       clearTimeout(idleTimer);
-      idleTimer = setTimeout(() => {
-        clearTimeout(maxTimer);
-        console.error(`\nverify-loop: process killed (idle timeout)`);
-        proc.kill('SIGTERM');
-        setTimeout(() => { try { proc.kill('SIGKILL'); } catch {} }, 3000);
-      }, opts.idleTimeout);
+      clearTimeout(maxTimer);
+      console.error(`\nverify-loop: process killed (${reason} timeout)`);
+      proc.kill('SIGTERM');
+      sigkillTimer = setTimeout(() => {
+        try { proc.kill('SIGKILL'); } catch {}
+      }, 3000);
     };
 
-    // When using 'inherit' stdio, we can't attach data listeners on stdout/stderr.
-    // For inherited stdio, the idle timer is only reset on process events.
-    // For piped stdin mode, stdout/stderr are inherited so we use a simpler approach:
-    // just run the idle timer without resetting (it will kill stuck processes).
-    resetIdle();
-    maxTimer = setTimeout(() => {
-      clearTimeout(idleTimer);
-      console.error(`\nverify-loop: process killed (max timeout)`);
-      proc.kill('SIGTERM');
-      setTimeout(() => { try { proc.kill('SIGKILL'); } catch {} }, 3000);
-    }, opts.maxTimeout);
+    idleTimer = setTimeout(() => killProc('idle'), opts.idleTimeout);
+    maxTimer = setTimeout(() => killProc('max'), opts.maxTimeout);
 
     proc.on('close', (code) => {
       clearTimeout(idleTimer);
       clearTimeout(maxTimer);
+      if (sigkillTimer) clearTimeout(sigkillTimer);
       resolve(code ?? 1);
     });
   });

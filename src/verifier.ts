@@ -40,27 +40,25 @@ function spawnVerifier(cmd: string, opts: VerifierOptions): Promise<number> {
 
     let idleTimer: ReturnType<typeof setTimeout>;
     let maxTimer: ReturnType<typeof setTimeout>;
+    let sigkillTimer: ReturnType<typeof setTimeout> | null = null;
 
-    const startIdleTimer = () => {
-      idleTimer = setTimeout(() => {
-        clearTimeout(maxTimer);
-        console.error('\nverify-loop: verifier killed (idle timeout)');
-        proc.kill('SIGTERM');
-        setTimeout(() => { try { proc.kill('SIGKILL'); } catch {} }, 3000);
-      }, opts.idleTimeout);
+    const killProc = (reason: 'idle' | 'max') => {
+      clearTimeout(idleTimer);
+      clearTimeout(maxTimer);
+      console.error(`\nverify-loop: verifier killed (${reason} timeout)`);
+      proc.kill('SIGTERM');
+      sigkillTimer = setTimeout(() => {
+        try { proc.kill('SIGKILL'); } catch {}
+      }, 3000);
     };
 
-    startIdleTimer();
-    maxTimer = setTimeout(() => {
-      clearTimeout(idleTimer);
-      console.error('\nverify-loop: verifier killed (max timeout)');
-      proc.kill('SIGTERM');
-      setTimeout(() => { try { proc.kill('SIGKILL'); } catch {} }, 3000);
-    }, opts.maxTimeout);
+    idleTimer = setTimeout(() => killProc('idle'), opts.idleTimeout);
+    maxTimer = setTimeout(() => killProc('max'), opts.maxTimeout);
 
     proc.on('close', (code) => {
       clearTimeout(idleTimer);
       clearTimeout(maxTimer);
+      if (sigkillTimer) clearTimeout(sigkillTimer);
       resolve(code ?? 1);
     });
   });
