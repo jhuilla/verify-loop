@@ -1,0 +1,35 @@
+{
+  "name": "verify-loop",
+  "version": "0.1.0",
+  "description": "Agentic dev loop with first-class external verification support",
+  "type": "module",
+  "bin": { "verify-loop": "dist/cli.js" },
+  "scripts": {
+    "build": "tsup src/cli.ts --format esm --dts --out-dir dist",
+    "dev": "tsx src/cli.ts",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jhuilla/verify-loop.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/jhuilla/verify-loop/issues"
+  },
+  "homepage": "https://github.com/jhuilla/verify-loop#readme",
+  "dependencies": {
+    "commander": "^14.0.3",
+    "smol-toml": "^1.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^25.3.3",
+    "tsup": "^8.5.1",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.18"
+  }
+}
