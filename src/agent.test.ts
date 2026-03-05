@@ -28,6 +28,16 @@ describe('buildAgentCmd', () => {
     expect(cmd).toBe("claude -p \"$(cat '/tmp/vl/prompt.md')\"");
   });
 
+  it('escapes single quotes in path for direct substitution', () => {
+    const cmd = buildAgentCmd('droid exec -f {prompt}', "/tmp/a'b/prompt.md");
+    expect(cmd).toBe("droid exec -f '/tmp/a'\\''b/prompt.md'");
+  });
+
+  it('escapes single quotes in path inside shell expansion', () => {
+    const cmd = buildAgentCmd('claude -p "$(cat {prompt})"', "/tmp/a'b/prompt.md");
+    expect(cmd).toBe("claude -p \"$(cat '/tmp/a'\\''b/prompt.md')\"");
+  });
+
   it('returns cmd unchanged when no {prompt} (stdin mode)', () => {
     const cmd = buildAgentCmd('codex exec --yolo -', '/tmp/vl/prompt.md');
     expect(cmd).toBe('codex exec --yolo -');

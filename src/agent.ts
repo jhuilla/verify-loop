@@ -38,7 +38,8 @@ export function validateAgentCmd(template: string): void {
 
 export function buildAgentCmd(template: string, promptPath: string): string {
   if (!template.includes('{prompt}')) return template;
-  const quoted = `'${promptPath}'`;
+  const escaped = promptPath.replace(/'/g, "'\\''");
+  const quoted = `'${escaped}'`;
   return template.replace(/\{prompt\}/g, quoted);
 }
 
