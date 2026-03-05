@@ -8,13 +8,20 @@ export function parsePlan(toml: string): Plan {
     throw new Error('[loop] section is not allowed in plan.toml. Set defaults in verify-loop.config.toml.');
   }
 
-  const rawPhases = raw['phase'] as Record<string, unknown>[] | undefined;
-  if (!rawPhases || rawPhases.length === 0) {
+  if (!Array.isArray(raw['phase'])) {
+    throw new Error('plan.toml must contain at least one [[phase]] entry.');
+  }
+  const rawPhases = raw['phase'] as unknown[];
+  if (rawPhases.length === 0) {
     throw new Error('plan.toml must contain at least one [[phase]] entry.');
   }
 
   const names = new Set<string>();
-  const phases: Phase[] = rawPhases.map((raw, i) => {
+  const phases: Phase[] = rawPhases.map((entry, i) => {
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+      throw new Error(`Phase at index ${i} must be an object.`);
+    }
+    const raw = entry as Record<string, unknown>;
     if (typeof raw['name'] !== 'string') {
       throw new Error(`Phase at index ${i} is missing required field: name`);
     }
@@ -54,10 +61,20 @@ export function parsePlan(toml: string): Plan {
       throw new Error(`Phase "${name}": max_timeout must be a positive integer`);
     }
 
+    const verifyRaw = raw['verify'];
+    let verify: boolean;
+    if (verifyRaw === undefined) {
+      verify = true;
+    } else if (typeof verifyRaw === 'boolean') {
+      verify = verifyRaw;
+    } else {
+      throw new Error(`Phase "${name}": verify must be a boolean`);
+    }
+
     return {
       name,
       prompt: raw['prompt'] as string,
-      verify: raw['verify'] !== false,
+      verify,
       verify_cmd: verifyCmd,
       dev_cmd: devCmd,
       repair_cmd: repairCmd,

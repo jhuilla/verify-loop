@@ -8,7 +8,7 @@ import { checkGitignorePatterns, commitPhase } from './git.js';
 import { initState, readState, writeState, computePlanHash, applySmartResume } from './state.js';
 import { validateAgentCmd } from './agent.js';
 import { run } from './runner.js';
-import type { LoopState } from './types.js';
+import type { LoopState, Config, Plan } from './types.js';
 
 const STATE_PATH = '.verify-loop/state.json';
 
@@ -67,21 +67,31 @@ async function runLoop(opts: RunLoopOpts): Promise<number> {
   const planPath = resolve(opts.plan);
   const configPath = resolve(opts.config);
 
-  // Pre-flight: config permissions
-  checkConfigPermissions(configPath);
+  let config: Config;
+  let planContent: string;
+  let plan: Plan;
+  let planHash: string;
 
-  // Load config
-  const config = loadConfig(configPath);
-  if (opts.interactiveRepair) config.interactive_repair = true;
+  try {
+    // Pre-flight: config permissions
+    checkConfigPermissions(configPath);
 
-  // Load plan
-  if (!existsSync(planPath)) {
-    console.error(`verify-loop: plan file not found: ${planPath}`);
+    // Load config
+    config = loadConfig(configPath);
+    if (opts.interactiveRepair) config.interactive_repair = true;
+
+    // Load plan
+    if (!existsSync(planPath)) {
+      console.error(`verify-loop: plan file not found: ${planPath}`);
+      return 2;
+    }
+    planContent = readFileSync(planPath, 'utf8');
+    plan = parsePlan(planContent);
+    planHash = computePlanHash(planContent);
+  } catch (e: unknown) {
+    console.error(`verify-loop: ${e instanceof Error ? e.message : String(e)}`);
     return 2;
   }
-  const planContent = readFileSync(planPath, 'utf8');
-  const plan = parsePlan(planContent);
-  const planHash = computePlanHash(planContent);
 
   // Pre-flight: validate agent commands (config-level and all phase-level overrides)
   try {

@@ -17,16 +17,34 @@ export async function extractRepairBundle(bundleCmd: string, phaseName: string):
 
   return new Promise((resolve) => {
     let stdout = '';
+    let settled = false;
     const proc = spawn('sh', ['-c', bundleCmd], { stdio: ['ignore', 'pipe', 'inherit'] });
+
+    const finish = (value: string) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeoutId);
+      resolve(value);
+    };
+
+    const timeoutId = setTimeout(() => {
+      try {
+        proc.kill('SIGKILL');
+      } catch {
+        // process may already be gone
+      }
+      finish(fallbackPrompt(phaseName));
+    }, 30000);
+
     proc.stdout.on('data', (chunk: Buffer) => { stdout += chunk.toString(); });
     proc.on('close', (code) => {
       if (code !== 0 || !stdout.trim()) {
-        resolve(fallbackPrompt(phaseName));
+        finish(fallbackPrompt(phaseName));
       } else {
-        resolve(stdout);
+        finish(stdout);
       }
     });
-    proc.on('error', () => resolve(fallbackPrompt(phaseName)));
+    proc.on('error', () => finish(fallbackPrompt(phaseName)));
   });
 }
 
@@ -41,6 +59,16 @@ function spawnVerifier(cmd: string, opts: VerifierOptions): Promise<number> {
     let idleTimer: ReturnType<typeof setTimeout>;
     let maxTimer: ReturnType<typeof setTimeout>;
     let sigkillTimer: ReturnType<typeof setTimeout> | null = null;
+    let settled = false;
+
+    const resolveOnce = (code: number) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(idleTimer);
+      clearTimeout(maxTimer);
+      if (sigkillTimer) clearTimeout(sigkillTimer);
+      resolve(code);
+    };
 
     const killProc = (reason: 'idle' | 'max') => {
       clearTimeout(idleTimer);
@@ -70,10 +98,11 @@ function spawnVerifier(cmd: string, opts: VerifierOptions): Promise<number> {
     maxTimer = setTimeout(() => killProc('max'), opts.maxTimeout);
 
     proc.on('close', (code) => {
-      clearTimeout(idleTimer);
-      clearTimeout(maxTimer);
-      if (sigkillTimer) clearTimeout(sigkillTimer);
-      resolve(code ?? 1);
+      resolveOnce(code ?? 1);
+    });
+    proc.on('error', (err) => {
+      console.error('verify-loop: verifier error:', err.message);
+      resolveOnce(1);
     });
   });
 }

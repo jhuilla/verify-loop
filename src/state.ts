@@ -1,5 +1,13 @@
 import { createHash } from 'crypto';
-import { readFileSync, writeFileSync, mkdirSync } from 'fs';
+import {
+  readFileSync,
+  mkdirSync,
+  openSync,
+  writeSync,
+  fsyncSync,
+  closeSync,
+  renameSync,
+} from 'fs';
 import { dirname } from 'path';
 import type { LoopState, PhaseState } from './types.js';
 
@@ -28,7 +36,15 @@ export function readState(statePath: string): LoopState | null {
 
 export function writeState(statePath: string, state: LoopState): void {
   mkdirSync(dirname(statePath), { recursive: true });
-  writeFileSync(statePath, JSON.stringify(state, null, 2), { mode: 0o600 });
+  const tmpPath = statePath + '.tmp';
+  const fd = openSync(tmpPath, 'w', 0o600);
+  try {
+    writeSync(fd, JSON.stringify(state, null, 2));
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+  renameSync(tmpPath, statePath);
 }
 
 export function applySmartResume(

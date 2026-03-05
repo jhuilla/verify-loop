@@ -12,25 +12,52 @@ const ENV_MAP: Record<string, keyof Config> = {
   VERIFY_LOOP_MAX_TIMEOUT: 'max_timeout',
 };
 
+const NUMERIC_BOUNDS: Record<string, { min: number; max: number }> = {
+  max_repair_retries: { min: 0, max: 1000 },
+  idle_timeout: { min: 0, max: 86400 },
+  max_timeout: { min: 0, max: 86400 },
+};
+
+function validateNumericEnv(key: string, val: string): number {
+  const parsed = parseInt(val, 10);
+  if (isNaN(parsed) || val.trim() !== String(parsed)) {
+    throw new Error(`Invalid value for ${key}: "${val}" is not an integer`);
+  }
+  const { min, max } = NUMERIC_BOUNDS[key];
+  if (parsed < min || parsed > max) {
+    throw new Error(`Invalid value for ${key}: ${parsed} must be between ${min} and ${max}`);
+  }
+  return parsed;
+}
+
 function applyEnvOverride(config: Config, key: keyof Config, val: string): void {
   const numericKeys: (keyof Config)[] = ['max_repair_retries', 'idle_timeout', 'max_timeout'];
   const boolKeys: (keyof Config)[] = ['interactive_repair'];
 
   if (numericKeys.includes(key)) {
-    const parsed = parseInt(val, 10);
-    if (!isNaN(parsed)) {
-      // TypeScript can't narrow keyof Config to specific subtypes in index access,
-      // so we use a switch to be explicit
-      if (key === 'max_repair_retries') config.max_repair_retries = parsed;
-      else if (key === 'idle_timeout') config.idle_timeout = parsed;
-      else if (key === 'max_timeout') config.max_timeout = parsed;
-    }
+    // TypeScript can't narrow keyof Config to specific subtypes in index access,
+    // so we use a switch to be explicit
+    if (key === 'max_repair_retries') config.max_repair_retries = validateNumericEnv(key, val);
+    else if (key === 'idle_timeout') config.idle_timeout = validateNumericEnv(key, val);
+    else if (key === 'max_timeout') config.max_timeout = validateNumericEnv(key, val);
   } else if (boolKeys.includes(key)) {
-    if (key === 'interactive_repair') config.interactive_repair = val === 'true';
+    if (key === 'interactive_repair') {
+      if (val !== 'true' && val !== 'false') {
+        throw new Error(`Invalid value for ${key}: "${val}" must be "true" or "false"`);
+      }
+      config.interactive_repair = val === 'true';
+    }
   } else {
-    if (key === 'dev_cmd') config.dev_cmd = val;
-    else if (key === 'repair_cmd') config.repair_cmd = val;
-    else if (key === 'verify_cmd') config.verify_cmd = val;
+    if (key === 'dev_cmd') {
+      if (val.trim() === '') throw new Error(`Invalid value for ${key}: must not be empty`);
+      config.dev_cmd = val;
+    } else if (key === 'repair_cmd') {
+      if (val.trim() === '') throw new Error(`Invalid value for ${key}: must not be empty`);
+      config.repair_cmd = val;
+    } else if (key === 'verify_cmd') {
+      if (val.trim() === '') throw new Error(`Invalid value for ${key}: must not be empty`);
+      config.verify_cmd = val;
+    }
   }
 }
 
@@ -46,14 +73,42 @@ export function loadConfig(configPath: string): Config {
     throw e;
   }
 
+  function requireString(key: string, defaultVal: string): string {
+    if (!(key in raw)) return defaultVal;
+    const v = raw[key];
+    if (typeof v !== 'string') throw new Error(`Config key "${key}" must be a string, got ${typeof v}`);
+    if (v.trim() === '') throw new Error(`Config key "${key}" must not be empty`);
+    return v;
+  }
+
+  function requireBool(key: string, defaultVal: boolean): boolean {
+    if (!(key in raw)) return defaultVal;
+    const v = raw[key];
+    if (typeof v !== 'boolean') throw new Error(`Config key "${key}" must be a boolean, got ${typeof v}`);
+    return v;
+  }
+
+  function requireBoundedInt(key: string, defaultVal: number): number {
+    if (!(key in raw)) return defaultVal;
+    const v = raw[key];
+    if (typeof v !== 'number' || !Number.isInteger(v)) {
+      throw new Error(`Config key "${key}" must be an integer, got ${typeof v} (${v})`);
+    }
+    const { min, max } = NUMERIC_BOUNDS[key];
+    if (v < min || v > max) {
+      throw new Error(`Config key "${key}": ${v} must be between ${min} and ${max}`);
+    }
+    return v;
+  }
+
   const config: Config = {
-    dev_cmd: (raw['dev_cmd'] as string) ?? '',
-    repair_cmd: (raw['repair_cmd'] as string) ?? '',
-    verify_cmd: (raw['verify_cmd'] as string) ?? '',
-    max_repair_retries: (raw['max_repair_retries'] as number) ?? 3,
-    interactive_repair: (raw['interactive_repair'] as boolean) ?? false,
-    idle_timeout: (raw['idle_timeout'] as number) ?? 300,
-    max_timeout: (raw['max_timeout'] as number) ?? 7200,
+    dev_cmd: requireString('dev_cmd', ''),
+    repair_cmd: requireString('repair_cmd', ''),
+    verify_cmd: requireString('verify_cmd', ''),
+    max_repair_retries: requireBoundedInt('max_repair_retries', 3),
+    interactive_repair: requireBool('interactive_repair', false),
+    idle_timeout: requireBoundedInt('idle_timeout', 300),
+    max_timeout: requireBoundedInt('max_timeout', 7200),
   };
 
   for (const [envKey, configKey] of Object.entries(ENV_MAP)) {

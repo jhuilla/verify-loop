@@ -27,8 +27,13 @@ export async function run(opts: RunOptions): Promise<0 | 1 | 2> {
   };
 
   for (const phase of plan.phases) {
-    const phaseState = state.phases.find(p => p.name === phase.name);
-    if (!phaseState || phaseState.status === 'completed') continue;
+    let phaseState = state.phases.find(p => p.name === phase.name);
+    if (!phaseState) {
+      phaseState = { name: phase.name, status: 'pending', repairAttempts: 0 };
+      state.phases.push(phaseState);
+      writeState(statePath, state);
+    }
+    if (phaseState.status === 'completed') continue;
 
     const resolved = resolvePhaseConfig(phase, config);
 
