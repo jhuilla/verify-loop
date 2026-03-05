@@ -12,6 +12,28 @@ const ENV_MAP: Record<string, keyof Config> = {
   VERIFY_LOOP_MAX_TIMEOUT: 'max_timeout',
 };
 
+function applyEnvOverride(config: Config, key: keyof Config, val: string): void {
+  const numericKeys: (keyof Config)[] = ['max_repair_retries', 'idle_timeout', 'max_timeout'];
+  const boolKeys: (keyof Config)[] = ['interactive_repair'];
+
+  if (numericKeys.includes(key)) {
+    const parsed = parseInt(val, 10);
+    if (!isNaN(parsed)) {
+      // TypeScript can't narrow keyof Config to specific subtypes in index access,
+      // so we use a switch to be explicit
+      if (key === 'max_repair_retries') config.max_repair_retries = parsed;
+      else if (key === 'idle_timeout') config.idle_timeout = parsed;
+      else if (key === 'max_timeout') config.max_timeout = parsed;
+    }
+  } else if (boolKeys.includes(key)) {
+    if (key === 'interactive_repair') config.interactive_repair = val === 'true';
+  } else {
+    if (key === 'dev_cmd') config.dev_cmd = val;
+    else if (key === 'repair_cmd') config.repair_cmd = val;
+    else if (key === 'verify_cmd') config.verify_cmd = val;
+  }
+}
+
 export function loadConfig(configPath: string): Config {
   let raw: Record<string, unknown>;
   try {
@@ -37,16 +59,7 @@ export function loadConfig(configPath: string): Config {
   for (const [envKey, configKey] of Object.entries(ENV_MAP)) {
     const val = process.env[envKey];
     if (val !== undefined) {
-      if (configKey === 'max_repair_retries' || configKey === 'idle_timeout' || configKey === 'max_timeout') {
-        const parsed = parseInt(val, 10);
-        if (!isNaN(parsed)) {
-          (config as Record<string, unknown>)[configKey] = parsed;
-        }
-      } else if (configKey === 'interactive_repair') {
-        (config as Record<string, unknown>)[configKey] = val === 'true';
-      } else {
-        (config as Record<string, unknown>)[configKey] = val;
-      }
+      applyEnvOverride(config, configKey, val);
     }
   }
 

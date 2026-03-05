@@ -77,4 +77,36 @@ describe('executePhase', () => {
     });
     expect(completedState?.completedAt).toBeDefined();
   });
+
+  it('completes after one failed verify and one successful repair', async () => {
+    // Use a counter file so the verifier fails once then passes
+    const { mkdtempSync, writeFileSync, chmodSync, rmSync } = await import('fs');
+    const { join } = await import('path');
+    const { tmpdir } = await import('os');
+
+    const tmpDir = mkdtempSync(join(tmpdir(), 'vl-test-'));
+    const counterFile = join(tmpDir, 'count');
+    const scriptFile = join(tmpDir, 'verify.sh');
+    writeFileSync(counterFile, '0');
+    writeFileSync(scriptFile, [
+      '#!/bin/sh',
+      `COUNT=$(cat "${counterFile}")`,
+      `echo $((COUNT + 1)) > "${counterFile}"`,
+      'if [ "$COUNT" -eq 0 ]; then exit 1; fi',
+      'exit 0',
+    ].join('\n'));
+    chmodSync(scriptFile, 0o755);
+
+    const phase: ResolvedPhase = {
+      ...basePhase,
+      verify_cmd: scriptFile,
+      max_repair_retries: 2,
+    };
+
+    const result = await executePhase(phase, baseState, { onStateUpdate: vi.fn(), interactiveRepair: false });
+
+    rmSync(tmpDir, { recursive: true });
+    expect(result.status).toBe('completed');
+    expect(result.repairAttempts).toBe(1);
+  });
 });

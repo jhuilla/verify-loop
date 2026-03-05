@@ -52,8 +52,11 @@ export async function executePhase(
     const repairPrompt = `${bundle}\n\n---\nOriginal task:\n${phase.prompt}`;
 
     if (opts.interactiveRepair) {
-      const confirmed = await promptInteractiveRepair(repairPrompt, phase.name, attempt);
-      if (!confirmed) {
+      const action = await promptInteractiveRepair(repairPrompt, phase.name, attempt);
+      if (action === 'abort') {
+        throw new Error(`User aborted interactive repair — exit code 2`);
+      }
+      if (action === 'skip') {
         return update({ status: 'failed' });
       }
     }
@@ -75,8 +78,8 @@ export async function executePhase(
 }
 
 function deriveBundleCmd(verifyCmd: string): string {
-  // If verifyCmd is a gate command (e.g. "gate run auth"), derive the bundle command.
-  // Otherwise return empty string to use fallback prompt.
+  // gate is the verifier runner; egate is the companion CLI for extracting repair bundles.
+  // See ADR-006: gate runs checks, egate claude bundle extracts a Claude-formatted repair bundle.
   const match = verifyCmd.match(/^gate run\s*(.*)$/);
   if (match) {
     const phase = match[1].trim();
@@ -89,7 +92,7 @@ async function promptInteractiveRepair(
   bundle: string,
   phaseName: string,
   attempt: number
-): Promise<boolean> {
+): Promise<'proceed' | 'skip' | 'abort'> {
   console.log(`\n${'─'.repeat(60)}`);
   console.log(`Repair bundle for phase "${phaseName}" (attempt ${attempt}):`);
   console.log('─'.repeat(60));
@@ -101,8 +104,9 @@ async function promptInteractiveRepair(
   return new Promise(resolve => {
     rl.question('[p]roceed / [s]kip / [a]bort? ', (answer) => {
       rl.close();
-      if (answer === 'a') process.exit(2);
-      resolve(answer.toLowerCase() === 'p');
+      if (answer === 'a') resolve('abort');
+      else if (answer === 's') resolve('skip');
+      else resolve('proceed');
     });
   });
 }
