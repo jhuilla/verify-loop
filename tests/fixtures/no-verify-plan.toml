@@ -1,0 +1,4 @@
+[[phase]]
+name = "scaffold"
+prompt = "Scaffold the project."
+verify = false

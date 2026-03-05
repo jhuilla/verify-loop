@@ -1,0 +1,13 @@
+[[phase]]
+name = "scaffold"
+prompt = """
+Scaffold the project.
+"""
+
+[[phase]]
+name = "add-auth"
+prompt = """
+Add JWT auth.
+"""
+max_repair_retries = 5
+verify_cmd = "gate run auth"
