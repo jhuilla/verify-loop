@@ -83,10 +83,14 @@ async function runLoop(opts: RunLoopOpts): Promise<number> {
   const plan = parsePlan(planContent);
   const planHash = computePlanHash(planContent);
 
-  // Pre-flight: validate agent commands
+  // Pre-flight: validate agent commands (config-level and all phase-level overrides)
   try {
     validateAgentCmd(config.dev_cmd);
     validateAgentCmd(config.repair_cmd);
+    for (const phase of plan.phases) {
+      if (phase.dev_cmd) validateAgentCmd(phase.dev_cmd);
+      if (phase.repair_cmd) validateAgentCmd(phase.repair_cmd);
+    }
   } catch (e: unknown) {
     console.error(`verify-loop: invalid agent command: ${e instanceof Error ? e.message : String(e)}`);
     return 2;

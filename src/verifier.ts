@@ -36,7 +36,7 @@ function fallbackPrompt(phaseName: string): string {
 
 function spawnVerifier(cmd: string, opts: VerifierOptions): Promise<number> {
   return new Promise((resolve) => {
-    const proc = spawn('sh', ['-c', cmd], { stdio: 'inherit' });
+    const proc = spawn('sh', ['-c', cmd], { stdio: ['ignore', 'pipe', 'pipe'] });
 
     let idleTimer: ReturnType<typeof setTimeout>;
     let maxTimer: ReturnType<typeof setTimeout>;
@@ -52,7 +52,21 @@ function spawnVerifier(cmd: string, opts: VerifierOptions): Promise<number> {
       }, 3000);
     };
 
-    idleTimer = setTimeout(() => killProc('idle'), opts.idleTimeout);
+    const resetIdle = () => {
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => killProc('idle'), opts.idleTimeout);
+    };
+
+    proc.stdout?.on('data', (chunk: Buffer) => {
+      process.stdout.write(chunk);
+      resetIdle();
+    });
+    proc.stderr?.on('data', (chunk: Buffer) => {
+      process.stderr.write(chunk);
+      resetIdle();
+    });
+
+    resetIdle();
     maxTimer = setTimeout(() => killProc('max'), opts.maxTimeout);
 
     proc.on('close', (code) => {
