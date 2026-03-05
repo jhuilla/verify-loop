@@ -5,7 +5,7 @@ import { resolve } from 'path';
 import { parsePlan } from './plan.js';
 import { loadConfig, checkConfigPermissions } from './config.js';
 import { checkGitignorePatterns, commitPhase } from './git.js';
-import { readState, writeState, computePlanHash, applySmartResume } from './state.js';
+import { initState, readState, writeState, computePlanHash, applySmartResume } from './state.js';
 import { validateAgentCmd } from './agent.js';
 import { run } from './runner.js';
 import type { LoopState } from './types.js';
@@ -93,20 +93,25 @@ async function runLoop(opts: RunLoopOpts): Promise<number> {
   }
 
   // Pre-flight: .gitignore warnings
-  const warnings = checkGitignorePatterns('.gitignore');
+  const warnings = checkGitignorePatterns(resolve('.gitignore'));
   for (const w of warnings) console.warn(`verify-loop: warning: ${w}`);
 
   // Handle existing state
   const existing = readState(STATE_PATH);
 
   if (opts.reset) {
-    writeState(STATE_PATH, makeInitialState(planHash, plan.phases.map(p => p.name)));
+    writeState(STATE_PATH, initState(planHash, plan.phases.map(p => p.name)));
   } else if (existing && existing.planHash !== planHash) {
     const resolved = await handlePlanDrift(existing, plan.phases.map(p => p.name), planHash, opts);
     if (resolved === null) return 2;
     writeState(STATE_PATH, resolved);
   } else if (existing && !opts.resume) {
-    console.error('verify-loop: an incomplete run exists. Use "resume" to continue or "run --reset" to start over.');
+    const allDone = existing.phases.every(p => p.status === 'completed');
+    if (allDone) {
+      console.error('verify-loop: all phases are already complete. Use "run --reset" to start over.');
+    } else {
+      console.error('verify-loop: an incomplete run exists. Use "resume" to continue or "run --reset" to start over.');
+    }
     return 2;
   }
 
@@ -119,15 +124,6 @@ async function runLoop(opts: RunLoopOpts): Promise<number> {
   });
 }
 
-function makeInitialState(planHash: string, phaseNames: string[]): LoopState {
-  return {
-    version: 1,
-    planHash,
-    startedAt: new Date().toISOString(),
-    phases: phaseNames.map(n => ({ name: n, status: 'pending', repairAttempts: 0 })),
-  };
-}
-
 async function handlePlanDrift(
   existing: LoopState,
   newPhaseNames: string[],
@@ -137,7 +133,7 @@ async function handlePlanDrift(
   console.log('\nverify-loop: plan.toml has changed since the last run.\n');
 
   if (opts.smartResume) return applySmartResume(existing, newPhaseNames, newHash);
-  if (opts.reset) return makeInitialState(newHash, newPhaseNames);
+  if (opts.reset) return initState(newHash, newPhaseNames);
 
   if (!process.stdin.isTTY) {
     console.error('Non-interactive mode: pass --smart-resume or --reset to handle plan drift.');
@@ -154,7 +150,7 @@ async function handlePlanDrift(
   });
 
   if (answer === 's') return applySmartResume(existing, newPhaseNames, newHash);
-  if (answer === 'R') return makeInitialState(newHash, newPhaseNames);
+  if (answer === 'R') return initState(newHash, newPhaseNames);
   return null;
 }
 

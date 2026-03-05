@@ -2,9 +2,12 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { run } from './runner.js';
 import { mkdirSync, rmSync } from 'fs';
 import type { Config } from './types.js';
+import { fileURLToPath } from 'url';
+import { dirname, join as pathJoin } from 'path';
 
-const TMP = 'tests/tmp-integration';
-const STATE = `${TMP}/.verify-loop/state.json`;
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const TMP = pathJoin(__dirname, '../tests/tmp-integration');
+const STATE = pathJoin(TMP, '.verify-loop/state.json');
 
 const config: Config = {
   dev_cmd: 'true',
