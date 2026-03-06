@@ -8,6 +8,7 @@ import { checkGitignorePatterns, commitPhase } from './git.js';
 import { initState, readState, writeState, computePlanHash, applySmartResume } from './state.js';
 import { validateAgentCmd } from './agent.js';
 import { run } from './runner.js';
+import { StatusReporter } from './reporter.js';
 import type { LoopState, Config, Plan } from './types.js';
 
 const STATE_PATH = '.verify-loop/state.json';
@@ -129,12 +130,14 @@ async function runLoop(opts: RunLoopOpts): Promise<number> {
     return 2;
   }
 
+  const reporter = new StatusReporter();
   return run({
     plan,
     config,
     statePath: STATE_PATH,
     planContent,
     onCommit: (phaseName) => commitPhase(phaseName),
+    onEvent: (e) => reporter.onEvent(e),
   });
 }
 
