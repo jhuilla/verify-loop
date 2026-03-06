@@ -21,8 +21,8 @@ export async function executePhase(
     return state;
   };
 
-  const agentOpts = { idleTimeout: phase.idle_timeout, maxTimeout: phase.max_timeout };
-  const verifyOpts = { idleTimeout: phase.idle_timeout, maxTimeout: phase.max_timeout };
+  const agentOpts = { idleTimeout: phase.idle_timeout * 1000, maxTimeout: phase.max_timeout * 1000 };
+  const verifyOpts = { idleTimeout: phase.idle_timeout * 1000, maxTimeout: phase.max_timeout * 1000 };
 
   update({ status: 'running', startedAt: new Date().toISOString() });
   await runAgent(phase.dev_cmd, phase.prompt, agentOpts);
