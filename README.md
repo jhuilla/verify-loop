@@ -41,11 +41,12 @@ verify-loop status           # show phase statuses and repair counts
 
 ## Commands and options
 
-| Command   | Description                          |
-|----------|--------------------------------------|
-| `run`    | Run from the start                   |
-| `resume` | Continue from last completed phase   |
-| `status` | Print current state (phases, status) |
+| Command   | Description                                              |
+|----------|----------------------------------------------------------|
+| `run`    | Run from the start                                       |
+| `resume` | Continue from last completed phase                       |
+| `status` | Print current state (phases, status)                     |
+| `monitor`| Stream live status changes (for a second terminal pane)  |
 
 Common options (for `run` / `resume`):
 

@@ -9,6 +9,7 @@ import { initState, readState, writeState, computePlanHash, applySmartResume } f
 import { validateAgentCmd } from './agent.js';
 import { run } from './runner.js';
 import { StatusReporter } from './reporter.js';
+import { runMonitor } from './monitor.js';
 import type { LoopState, Config, Plan } from './types.js';
 
 const STATE_PATH = '.verify-loop/state.json';
@@ -53,6 +54,15 @@ program
       const repairs = p.repairAttempts > 0 ? `, ${p.repairAttempts} repair(s)` : '';
       console.log(`  ${icon} ${p.name} (${p.status}${repairs})`);
     }
+  });
+
+program
+  .command('monitor')
+  .description('Stream status changes from a running loop (suitable for a second terminal pane)')
+  .option('--state <path>', 'Path to state file', STATE_PATH)
+  .option('--interval <ms>', 'Poll interval in milliseconds', '500')
+  .action(async (opts) => {
+    await runMonitor(opts.state, parseInt(opts.interval, 10));
   });
 
 interface RunLoopOpts {
