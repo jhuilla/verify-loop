@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { executePhase } from './phase.js';
-import type { ResolvedPhase, PhaseState } from './types.js';
+import type { ResolvedPhase, PhaseState, LoopEvent } from './types.js';
 
 const basePhase: ResolvedPhase = {
   name: 'test-phase',
@@ -111,5 +111,79 @@ describe('executePhase', () => {
     }
     expect(result!.status).toBe('completed');
     expect(result.repairAttempts).toBe(1);
+  });
+});
+
+describe('onEvent emissions', () => {
+  it('emits phase:started and phase:completed for verify=false phase', async () => {
+    const events: LoopEvent[] = [];
+    const phase = { ...basePhase, verify: false };
+    await executePhase(phase, baseState, {
+      onStateUpdate: vi.fn(),
+      interactiveRepair: false,
+      onEvent: (e) => events.push(e),
+      index: 0,
+      total: 3,
+    });
+    expect(events[0]).toMatchObject({ type: 'phase:started', phase: 'test-phase', index: 0, total: 3 });
+    const last = events[events.length - 1];
+    expect(last).toMatchObject({ type: 'phase:completed', phase: 'test-phase', index: 0, total: 3 });
+    expect(last).toHaveProperty('elapsedMs');
+  });
+
+  it('emits phase:verifying after dev agent', async () => {
+    const events: LoopEvent[] = [];
+    await executePhase(basePhase, baseState, {
+      onStateUpdate: vi.fn(),
+      interactiveRepair: false,
+      onEvent: (e) => events.push(e),
+      index: 1,
+      total: 2,
+    });
+    expect(events.map(e => e.type)).toContain('phase:verifying');
+  });
+
+  it('emits phase:repairing with attempt and maxAttempts on each retry', async () => {
+    const events: LoopEvent[] = [];
+    const phase: ResolvedPhase = { ...basePhase, verify_cmd: 'false', max_repair_retries: 2 };
+    await executePhase(phase, baseState, {
+      onStateUpdate: vi.fn(),
+      interactiveRepair: false,
+      onEvent: (e) => events.push(e),
+      index: 0,
+      total: 1,
+    });
+    const repairEvents = events.filter(e => e.type === 'phase:repairing') as Extract<LoopEvent, { type: 'phase:repairing' }>[];
+    expect(repairEvents).toHaveLength(2);
+    expect(repairEvents[0]).toMatchObject({ attempt: 1, maxAttempts: 2 });
+    expect(repairEvents[1]).toMatchObject({ attempt: 2, maxAttempts: 2 });
+  });
+
+  it('emits phase:failed when retries exhausted', async () => {
+    const events: LoopEvent[] = [];
+    const phase: ResolvedPhase = { ...basePhase, verify_cmd: 'false', max_repair_retries: 1 };
+    await executePhase(phase, baseState, {
+      onStateUpdate: vi.fn(),
+      interactiveRepair: false,
+      onEvent: (e) => events.push(e),
+      index: 0,
+      total: 1,
+    });
+    expect(events[events.length - 1]).toMatchObject({ type: 'phase:failed', repairAttempts: 1 });
+  });
+
+  it('emits phase:verifying again after each repair', async () => {
+    const events: LoopEvent[] = [];
+    const phase: ResolvedPhase = { ...basePhase, verify_cmd: 'false', max_repair_retries: 2 };
+    await executePhase(phase, baseState, {
+      onStateUpdate: vi.fn(),
+      interactiveRepair: false,
+      onEvent: (e) => events.push(e),
+      index: 0,
+      total: 1,
+    });
+    // verifying fires once initially, then once per repair attempt
+    const verifyCount = events.filter(e => e.type === 'phase:verifying').length;
+    expect(verifyCount).toBe(3); // initial + 2 repair verifies
   });
 });
