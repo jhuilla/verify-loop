@@ -24,7 +24,7 @@ export function diffState(prev: LoopState, next: LoopState, total: number): Loop
         break;
       case 'repairing':
         if (statusChanged || repairsChanged) {
-          events.push({ type: 'phase:repairing', phase: n.name, index: i, total, attempt: n.repairAttempts, maxAttempts: 0 });
+          events.push({ type: 'phase:repairing', phase: n.name, index: i, total, attempt: n.repairAttempts, maxAttempts: 0 }); // maxAttempts is not stored in state.json; 0 indicates unknown
         }
         break;
       case 'completed': {
@@ -81,7 +81,7 @@ export async function runMonitor(statePath: string, intervalMs: number): Promise
   let prev: LoopState | null = null;
   let interrupted = false;
 
-  process.on('SIGINT', () => { interrupted = true; });
+  process.once('SIGINT', () => { interrupted = true; });
 
   return new Promise(resolve => {
     const poll = () => {
