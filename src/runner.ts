@@ -1,7 +1,7 @@
 import { executePhase } from './phase.js';
 import { resolvePhaseConfig } from './config.js';
 import { initState, readState, writeState, computePlanHash } from './state.js';
-import type { Config, Plan, PhaseState, LoopState } from './types.js';
+import type { Config, Plan, PhaseState, LoopState, LoopEvent } from './types.js';
 import { VerifierAbortError, UserAbortError } from './types.js';
 
 export interface RunOptions {
@@ -10,10 +10,13 @@ export interface RunOptions {
   statePath: string;
   onCommit: (phaseName: string) => void;
   planContent?: string;
+  onEvent?: (e: LoopEvent) => void;
 }
 
 export async function run(opts: RunOptions): Promise<0 | 1 | 2> {
-  const { plan, config, statePath, onCommit } = opts;
+  const { plan, config, statePath, onCommit, onEvent } = opts;
+  const total = plan.phases.length;
+  const loopStartMs = Date.now();
   const planContent = opts.planContent ?? JSON.stringify(plan);
   const planHash = computePlanHash(planContent);
   const phaseNames = plan.phases.map(p => p.name);
@@ -41,25 +44,28 @@ export async function run(opts: RunOptions): Promise<0 | 1 | 2> {
       const result = await executePhase(resolved, phaseState, {
         onStateUpdate,
         interactiveRepair: config.interactive_repair,
+        onEvent,
+        index: plan.phases.indexOf(phase),
+        total,
       });
 
       if (result.status === 'completed') {
         onCommit(phase.name);
       } else {
-        console.error(`\nverify-loop: phase "${phase.name}" failed after ${result.repairAttempts} repair attempt(s).`);
+        onEvent?.({ type: 'loop:failed', phase: phase.name, repairAttempts: result.repairAttempts });
         return 1;
       }
     } catch (err: unknown) {
       if (err instanceof VerifierAbortError || err instanceof UserAbortError) {
-        console.error(`\nverify-loop: aborting — ${err.message}`);
+        onEvent?.({ type: 'loop:aborted', reason: err.message });
         return 2;
       }
       const msg = err instanceof Error ? err.message : String(err);
-      console.error(`\nverify-loop: unexpected error in phase "${phase.name}": ${msg}`);
+      onEvent?.({ type: 'loop:aborted', reason: `unexpected error in phase "${phase.name}": ${msg}` });
       return 2;
     }
   }
 
-  console.log('\nverify-loop: all phases complete.');
+  onEvent?.({ type: 'loop:completed', totalPhases: total, elapsedMs: Date.now() - loopStartMs });
   return 0;
 }
