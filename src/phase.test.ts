@@ -2,6 +2,11 @@ import { describe, it, expect, vi } from 'vitest';
 import { executePhase } from './phase.js';
 import type { ResolvedPhase, PhaseState, LoopEvent } from './types.js';
 
+vi.mock('readline', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('readline')>();
+  return { ...actual };
+});
+
 const basePhase: ResolvedPhase = {
   name: 'test-phase',
   prompt: 'Do the thing.',
@@ -186,4 +191,38 @@ describe('onEvent emissions', () => {
     const verifyCount = events.filter(e => e.type === 'phase:verifying').length;
     expect(verifyCount).toBe(3); // initial + 2 repair verifies
   });
+
+  it('emits phase:failed when interactive repair is skipped', async () => {
+    const events: LoopEvent[] = [];
+    const phase: ResolvedPhase = { ...basePhase, verify_cmd: 'false', max_repair_retries: 1 };
+
+    // Stub readline to simulate user typing 's' (skip)
+    const readline = await import('readline');
+    const rlStub = {
+      question: (_prompt: string, cb: (ans: string) => void) => cb('s'),
+      close: () => {},
+    };
+    const spy = vi.spyOn(readline, 'createInterface').mockReturnValue(rlStub as any);
+
+    // isTTY must be truthy for interactive repair to be triggered
+    const origIsTTY = process.stdin.isTTY;
+    (process.stdin as any).isTTY = true;
+
+    try {
+      await executePhase(phase, baseState, {
+        onStateUpdate: vi.fn(),
+        interactiveRepair: true,
+        onEvent: (e) => events.push(e),
+        index: 0,
+        total: 1,
+      });
+    } finally {
+      spy.mockRestore();
+      (process.stdin as any).isTTY = origIsTTY;
+    }
+
+    expect(events[events.length - 1]).toMatchObject({ type: 'phase:failed' });
+  });
+  // NOTE: vi.mock('readline', ...) at the top of this file provides a mutable
+  // module object so that vi.spyOn can redefine createInterface in ESM.
 });
