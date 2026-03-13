@@ -101,10 +101,12 @@ export class StatusReporter {
         break;
       }
       case 'loop:failed': {
+        this.stopTimer();
         this.writeLine(`\nverify-loop: failed — phase "${e.phase}" exhausted ${e.repairAttempts} repair attempt(s).`);
         break;
       }
       case 'loop:aborted': {
+        this.stopTimer();
         this.writeLine(`\nverify-loop: aborting — ${e.reason}`);
         break;
       }

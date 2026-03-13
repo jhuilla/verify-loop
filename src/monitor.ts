@@ -81,11 +81,13 @@ export async function runMonitor(statePath: string, intervalMs: number): Promise
   let prev: LoopState | null = null;
   let interrupted = false;
 
-  process.once('SIGINT', () => { interrupted = true; });
+  const onSigint = () => { interrupted = true; };
+  process.once('SIGINT', onSigint);
 
   return new Promise(resolve => {
     const poll = () => {
       if (interrupted) {
+        process.off('SIGINT', onSigint);
         console.log('interrupted');
         resolve();
         return;
@@ -115,6 +117,7 @@ export async function runMonitor(statePath: string, intervalMs: number): Promise
         } else if (failed) {
           console.log(`verify-loop: loop failed at "${failed.name}"`);
         }
+        process.off('SIGINT', onSigint);
         resolve();
         return;
       }

@@ -10,7 +10,7 @@
 
 ---
 
-### Task 1: Add `LoopEvent` type to `types.ts`
+## Task 1: Add `LoopEvent` type to `types.ts`
 
 **Files:**
 - Modify: `src/types.ts`
@@ -45,7 +45,7 @@ git commit -m "feat: add LoopEvent union type"
 
 ---
 
-### Task 2: Add `onEvent` plumbing to `phase.ts`
+## Task 2: Add `onEvent` plumbing to `phase.ts`
 
 **Files:**
 - Modify: `src/phase.ts`
@@ -239,7 +239,7 @@ git commit -m "feat: emit LoopEvents from executePhase"
 
 ---
 
-### Task 3: Add `onEvent` plumbing to `runner.ts`
+## Task 3: Add `onEvent` plumbing to `runner.ts`
 
 **Files:**
 - Modify: `src/runner.ts`
@@ -391,7 +391,7 @@ git commit -m "feat: emit LoopEvents from runner, remove direct console calls"
 
 ---
 
-### Task 4: Create `StatusReporter`
+## Task 4: Create `StatusReporter`
 
 **Files:**
 - Create: `src/reporter.ts`
@@ -704,7 +704,7 @@ git commit -m "feat: add StatusReporter for verbose inline output"
 
 ---
 
-### Task 5: Wire `StatusReporter` into `cli.ts`
+## Task 5: Wire `StatusReporter` into `cli.ts`
 
 **Files:**
 - Modify: `src/cli.ts`
@@ -757,7 +757,7 @@ git commit -m "feat: wire StatusReporter into CLI"
 
 ---
 
-### Task 6: Create `diffState` and `monitor.ts`
+## Task 6: Create `diffState` and `monitor.ts`
 
 **Files:**
 - Create: `src/monitor.ts`
@@ -1027,7 +1027,7 @@ git commit -m "feat: add diffState and runMonitor"
 
 ---
 
-### Task 7: Add `monitor` command to `cli.ts` and update README
+## Task 7: Add `monitor` command to `cli.ts` and update README
 
 **Files:**
 - Modify: `src/cli.ts`

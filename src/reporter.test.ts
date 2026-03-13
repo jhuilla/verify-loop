@@ -86,6 +86,7 @@ describe('StatusReporter (TTY)', () => {
     const { reporter, written } = makeReporter(true);
     reporter.onEvent({ type: 'phase:started', phase: 'init', index: 0, total: 1 });
     reporter.tick();
+    reporter.onEvent({ type: 'phase:completed', phase: 'init', index: 0, total: 1, elapsedMs: 0 });
     expect(written.some(s => s.startsWith('\r'))).toBe(true);
   });
 

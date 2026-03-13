@@ -62,7 +62,12 @@ program
   .option('--state <path>', 'Path to state file', STATE_PATH)
   .option('--interval <ms>', 'Poll interval in milliseconds', '500')
   .action(async (opts) => {
-    await runMonitor(opts.state, parseInt(opts.interval, 10));
+    const intervalMs = Number.parseInt(opts.interval, 10);
+    if (!Number.isFinite(intervalMs) || intervalMs < 50) {
+      process.stderr.write(`Error: --interval must be a positive integer >= 50 (got "${opts.interval}")\n`);
+      process.exit(1);
+    }
+    await runMonitor(opts.state, intervalMs);
   });
 
 interface RunLoopOpts {

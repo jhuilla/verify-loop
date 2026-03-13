@@ -37,8 +37,9 @@ export async function executePhase(
   await runAgent(phase.dev_cmd, phase.prompt, agentOpts);
 
   if (!phase.verify) {
+    update({ status: 'completed', completedAt: new Date().toISOString() });
     emit({ type: 'phase:completed', phase: phase.name, index: idx, total: tot, elapsedMs: Date.now() - phaseStartMs });
-    return update({ status: 'completed', completedAt: new Date().toISOString() });
+    return state;
   }
 
   update({ status: 'verifying' });
@@ -46,8 +47,9 @@ export async function executePhase(
   let verifyCode = await runVerifier(phase.verify_cmd, verifyOpts);
 
   if (verifyCode === 0) {
+    update({ status: 'completed', completedAt: new Date().toISOString() });
     emit({ type: 'phase:completed', phase: phase.name, index: idx, total: tot, elapsedMs: Date.now() - phaseStartMs });
-    return update({ status: 'completed', completedAt: new Date().toISOString() });
+    return state;
   }
   if (verifyCode === 2) {
     throw new VerifierAbortError(phase.name);
@@ -71,8 +73,9 @@ export async function executePhase(
         throw new UserAbortError();
       }
       if (action === 'skip') {
+        update({ status: 'failed' });
         emit({ type: 'phase:failed', phase: phase.name, index: idx, total: tot, repairAttempts: state.repairAttempts });
-        return update({ status: 'failed' });
+        return state;
       }
     }
 
@@ -83,16 +86,18 @@ export async function executePhase(
     verifyCode = await runVerifier(phase.verify_cmd, verifyOpts);
 
     if (verifyCode === 0) {
+      update({ status: 'completed', completedAt: new Date().toISOString() });
       emit({ type: 'phase:completed', phase: phase.name, index: idx, total: tot, elapsedMs: Date.now() - phaseStartMs });
-      return update({ status: 'completed', completedAt: new Date().toISOString() });
+      return state;
     }
     if (verifyCode === 2) {
       throw new VerifierAbortError(phase.name);
     }
   }
 
+  update({ status: 'failed' });
   emit({ type: 'phase:failed', phase: phase.name, index: idx, total: tot, repairAttempts: state.repairAttempts });
-  return update({ status: 'failed' });
+  return state;
 }
 
 function deriveBundleCmd(verifyCmd: string): string {

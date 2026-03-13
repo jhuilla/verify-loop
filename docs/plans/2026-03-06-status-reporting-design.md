@@ -62,7 +62,7 @@ The CLI instantiates `StatusReporter` and passes `reporter.onEvent` as the `onEv
 
 An interval timer rewrites the current stderr line every second using `\r`:
 
-```
+```text
 [1/3] init  running    0:12 ▸▸▸
 [1/3] init  verifying  0:23 ▸▸▸
 [1/3] init  repairing (1/3)  0:45 ▸▸▸
@@ -90,7 +90,7 @@ A new subcommand in `cli.ts`. No new files.
 
 ### Invocation
 
-```
+```text
 verify-loop monitor [--state <path>] [--interval <ms>]
 ```
 
@@ -101,7 +101,7 @@ Defaults: `--state .verify-loop/state.json`, `--interval 500`.
 - Polls `state.json` every N ms; diffs phase statuses against previous snapshot using `diffState(prev, next)`
 - Prints an append-only line per detected change to stdout:
 
-```
+```text
 [10:42:31] phase:started    [1/3] init
 [10:42:31] phase:verifying  [1/3] init
 [10:42:45] phase:repairing  [1/3] init  attempt 1/3
