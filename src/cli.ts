@@ -8,6 +8,8 @@ import { checkGitignorePatterns, commitPhase } from './git.js';
 import { initState, readState, writeState, computePlanHash, applySmartResume } from './state.js';
 import { validateAgentCmd } from './agent.js';
 import { run } from './runner.js';
+import { StatusReporter } from './reporter.js';
+import { runMonitor } from './monitor.js';
 import type { LoopState, Config, Plan } from './types.js';
 
 const STATE_PATH = '.verify-loop/state.json';
@@ -52,6 +54,20 @@ program
       const repairs = p.repairAttempts > 0 ? `, ${p.repairAttempts} repair(s)` : '';
       console.log(`  ${icon} ${p.name} (${p.status}${repairs})`);
     }
+  });
+
+program
+  .command('monitor')
+  .description('Stream status changes from a running loop (suitable for a second terminal pane)')
+  .option('--state <path>', 'Path to state file', STATE_PATH)
+  .option('--interval <ms>', 'Poll interval in milliseconds', '500')
+  .action(async (opts) => {
+    const intervalMs = Number.parseInt(opts.interval, 10);
+    if (!Number.isFinite(intervalMs) || intervalMs < 50) {
+      process.stderr.write(`Error: --interval must be a positive integer >= 50 (got "${opts.interval}")\n`);
+      process.exit(1);
+    }
+    await runMonitor(opts.state, intervalMs);
   });
 
 interface RunLoopOpts {
@@ -129,12 +145,14 @@ async function runLoop(opts: RunLoopOpts): Promise<number> {
     return 2;
   }
 
+  const reporter = new StatusReporter();
   return run({
     plan,
     config,
     statePath: STATE_PATH,
     planContent,
     onCommit: (phaseName) => commitPhase(phaseName),
+    onEvent: (e) => reporter.onEvent(e),
   });
 }
 

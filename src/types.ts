@@ -69,3 +69,15 @@ export class UserAbortError extends Error {
     this.name = 'UserAbortError';
   }
 }
+
+// phase:started corresponds to the 'running' PhaseStatus transition (named for consumer clarity).
+// 'pending' has no event — it is the initial state, not a runtime transition.
+export type LoopEvent =
+  | { type: 'phase:started'; phase: string; index: number; total: number }
+  | { type: 'phase:verifying'; phase: string; index: number; total: number }
+  | { type: 'phase:repairing'; phase: string; index: number; total: number; attempt: number; maxAttempts: number }
+  | { type: 'phase:completed'; phase: string; index: number; total: number; elapsedMs: number }
+  | { type: 'phase:failed'; phase: string; index: number; total: number; repairAttempts: number }
+  | { type: 'loop:completed'; totalPhases: number; elapsedMs: number }
+  | { type: 'loop:failed'; phase: string; repairAttempts: number }
+  | { type: 'loop:aborted'; reason: string };

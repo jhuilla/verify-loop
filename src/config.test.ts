@@ -96,13 +96,15 @@ describe('loadConfig', () => {
     expect(config.max_timeout).toBe(3600);
   });
 
-  it('ignores NaN values for numeric env vars', () => {
+  it('throws on invalid (non-integer) numeric env vars', () => {
     const p = join(TMP, 'config.toml');
     writeFileSync(p, VALID_CONFIG);
     process.env['VERIFY_LOOP_MAX_REPAIR_RETRIES'] = 'not-a-number';
-    const config = loadConfig(p);
-    delete process.env['VERIFY_LOOP_MAX_REPAIR_RETRIES'];
-    expect(config.max_repair_retries).toBe(3); // falls back to TOML value
+    try {
+      expect(() => loadConfig(p)).toThrow('is not an integer');
+    } finally {
+      delete process.env['VERIFY_LOOP_MAX_REPAIR_RETRIES'];
+    }
   });
 });
 
